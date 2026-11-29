@@ -7,6 +7,7 @@
 		ownerStatusText,
 		ownerStatusTone
 	} from '#lib/forms/owner-status.js';
+	import { formatDate } from '#lib/format.js';
 	import { monthsText, ridersText } from '#lib/forms/subscription.js';
 	import { formatMoney } from '#lib/money.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -18,7 +19,9 @@
 	const sub = $derived(data.subscription);
 	const status = $derived(ownerStatusText(sub.status, data.locale));
 	const dateLine = $derived(ownerDateText(sub.status, sub.paidUntil, data.locale));
-	const started = $derived(sub.status !== 'not_started');
+	const ended = $derived(sub.status === 'ended');
+	const started = $derived(sub.status !== 'not_started' && !ended);
+	const blocked = $derived(sub.blocked && !ended);
 </script>
 
 <svelte:head>
@@ -47,15 +50,18 @@
 					})}
 				</p>
 				<p>{ridersText(sub.riders, data.locale)}</p>
-				{#if status || sub.blocked}
+				{#if status || blocked}
 					<div class="sj-row">
 						{#if status}
 							<StatusChip tone={ownerStatusTone(sub.status, sub.blocked)}>{status}</StatusChip>
 						{/if}
-						{#if sub.blocked}<StatusChip tone="danger">{m.subscription_blocked()}</StatusChip>{/if}
+						{#if blocked}<StatusChip tone="danger">{m.subscription_blocked()}</StatusChip>{/if}
 					</div>
 				{/if}
 				{#if dateLine}<p class="sj-muted">{dateLine}</p>{/if}
+				{#if ended && sub.endedOn}
+					<p>{m.subscription_ended_owner({ date: formatDate(sub.endedOn, data.locale) })}</p>
+				{/if}
 				{#if sub.status === 'unpaid'}
 					<p>
 						{m.subscription_unpaid_owed({

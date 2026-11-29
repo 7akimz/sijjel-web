@@ -11,7 +11,9 @@ import { m } from '#lib/paraglide/messages.js';
 
 export type StatusTone = 'active' | 'pending' | 'danger' | 'stone' | 'neutral';
 
+/** An ended academy is grey even though its booking is paused. */
 export function statusTone(status: SubscriptionStatus, blocked: boolean): StatusTone {
+	if (status === 'ended') return 'stone';
 	if (blocked || status === 'unpaid') return 'danger';
 	if (status === 'due_soon' || status === 'trial_waiting') return 'pending';
 	if (status === 'paid') return 'active';
@@ -27,13 +29,22 @@ export function statusText(status: SubscriptionStatus, locale: Locale): string {
 		free: () => m.subscription_status_free({}, { locale }),
 		paid: () => m.subscription_status_paid({}, { locale }),
 		due_soon: () => m.subscription_status_due_soon({}, { locale }),
-		unpaid: () => m.subscription_status_unpaid({}, { locale })
+		unpaid: () => m.subscription_status_unpaid({}, { locale }),
+		ended: () => m.subscription_status_ended({}, { locale })
 	};
 	return texts[status]();
 }
 
 export type StatusFilter =
-	'all' | 'unpaid' | 'due_soon' | 'blocked' | 'trial_waiting' | 'free' | 'paid' | 'no_package';
+	| 'all'
+	| 'unpaid'
+	| 'due_soon'
+	| 'blocked'
+	| 'trial_waiting'
+	| 'free'
+	| 'paid'
+	| 'ended'
+	| 'no_package';
 
 export const statusFilters: StatusFilter[] = [
 	'all',
@@ -43,18 +54,23 @@ export const statusFilters: StatusFilter[] = [
 	'trial_waiting',
 	'free',
 	'paid',
+	'ended',
 	'no_package'
 ];
 
 export function matchesFilter(a: AcademySummary, f: StatusFilter): boolean {
 	if (f === 'all') return true;
-	if (f === 'blocked') return a.blocked;
+	if (f === 'blocked') return a.blocked && a.status !== 'ended';
 	return a.status === f;
 }
 
-/** Most months owed first, then due soon, then the soonest paid until, academies without a package last. */
+/**
+ * Most months owed first, then due soon, then the soonest paid until, academies without a package
+ * after those, and ended ones last.
+ */
 export function sortByUrgency(list: AcademySummary[]): AcademySummary[] {
-	const rank = (a: AcademySummary) => (a.monthsUnpaid > 0 ? 0 : a.status === 'due_soon' ? 1 : 2);
+	const rank = (a: AcademySummary) =>
+		a.status === 'ended' ? 3 : a.monthsUnpaid > 0 ? 0 : a.status === 'due_soon' ? 1 : 2;
 	return [...list].sort(
 		(a, b) =>
 			rank(a) - rank(b) ||
@@ -141,6 +157,11 @@ export function entryText(
 	locale: Locale,
 	{ withMadeBy = true }: { withMadeBy?: boolean } = {}
 ): string {
+	if (e.kind === 'ended') {
+		const ended = [m.subscription_entry_ended({}, { locale }), formatDayMonth(e.startsOn, locale)];
+		if (withMadeBy) ended.push(e.madeBy);
+		return ended.join(' · ');
+	}
 	const parts =
 		e.kind === 'paid'
 			? [

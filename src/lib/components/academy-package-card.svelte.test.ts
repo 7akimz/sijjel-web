@@ -20,6 +20,7 @@ const subscription = (extra: Partial<Subscription>): Subscription => ({
 	paidUntil: '2026-12-15',
 	monthsUnpaid: 0,
 	amountUnpaid: 0,
+	endedOn: null,
 	blocked: false,
 	riders: { count: 3, limit: 25 },
 	currency: 'EGP',
@@ -108,5 +109,24 @@ describe('AcademyPackageCard', () => {
 		);
 		await expect.element(screen.getByText('Unpaid: 1 month · EGP 1,500')).toBeVisible();
 		await expect.element(screen.getByText(/^Paid until/)).not.toBeInTheDocument();
+	});
+
+	it('says when an ended subscription ended, not what was paid', async () => {
+		const screen = render(
+			AcademyPackageCard,
+			props(
+				subscription({
+					status: 'ended',
+					paidUntil: '2026-11-15',
+					monthsUnpaid: 1,
+					amountUnpaid: 1500,
+					endedOn: '2026-11-29',
+					blocked: true
+				})
+			)
+		);
+
+		await expect.element(screen.getByText('Ended on 29 November 2026')).toBeVisible();
+		await expect.element(screen.getByText(/Paid until|Unpaid/)).not.toBeInTheDocument();
 	});
 });

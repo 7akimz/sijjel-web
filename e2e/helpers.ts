@@ -19,12 +19,33 @@ export async function signInAsPlatformAdmin(page: Page, url = platformUrl('/logi
 
 // createAcademy expects a platform admin page and creates an English-default academy in Egypt
 // teaching Dressage and Show jumping, where riders book their own sessions unless staffBook.
+// addPackage expects a platform admin page and adds an Egyptian package; riders left out is unlimited.
+export async function addPackage(
+	page: Page,
+	name: string,
+	opts: { riders?: number; price?: number } = {}
+): Promise<void> {
+	await page.goto(platformUrl('/platform/packages'));
+	await page.getByLabel('Name (English)').fill(name);
+	await page.getByLabel('Name (Arabic)').fill(`باقة ${name}`);
+	if (opts.riders !== undefined)
+		await page.getByLabel('Riders (empty for unlimited)').fill(String(opts.riders));
+	await page.getByLabel('Monthly price').fill(String(opts.price ?? 1500));
+	await page.getByRole('button', { name: 'Add package' }).click();
+	await expect(page.getByText('Package saved.')).toBeVisible();
+}
+
+// createAcademy runs the New academy flow. The owner can only be invited once the academy has a
+// package, so by default it gets a package of its own, with its free days waiting for setup.
+// `package` names an existing package to give instead, and false leaves it without one.
 export async function createAcademy(
 	page: Page,
 	slug: string,
-	opts: { staffBook?: boolean } = {}
+	opts: { staffBook?: boolean; package?: string | false } = {}
 ): Promise<{ name: string }> {
 	const name = `E2E Academy ${slug}`;
+	const packageName = opts.package ?? `E2E ${slug}`;
+	if (opts.package === undefined) await addPackage(page, `E2E ${slug}`);
 	await page.goto(platformUrl('/platform/academies/new'));
 	await page.getByLabel('Web address').fill(slug);
 	await page.getByLabel('Name (English)').fill(name);
@@ -37,6 +58,11 @@ export async function createAcademy(
 		await page.getByRole('radio', { name: /Staff book for their riders/ }).check();
 	await page.getByRole('button', { name: 'Create academy' }).click();
 	await expect(page.getByText(`${name} is created. Next, its package.`)).toBeVisible();
+	if (packageName !== false) {
+		await choosePackage(page, packageName);
+		await page.getByRole('button', { name: 'Save package' }).click();
+		await expect(page.getByText('Step 4 of 4 · Owner')).toBeVisible();
+	}
 	await page.getByRole('button', { name: 'Finish later' }).click();
 	await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 	return { name };

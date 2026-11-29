@@ -11,8 +11,14 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { Banner, Button, Card, StatusChip } from '#lib/ui/index.js';
 
-	type Props = { academy: AcademySummary; now: Date; locale: Locale };
-	let { academy, now, locale }: Props = $props();
+	type Props = {
+		academy: AcademySummary;
+		/** The owner can only be invited once the academy has a package. */
+		hasPackage: boolean;
+		now: Date;
+		locale: Locale;
+	};
+	let { academy, hasPackage, now, locale }: Props = $props();
 
 	let owner = $state<OwnerStatus>(untrack(() => academy.owner));
 	let shared = $state<{ invite: CreatedInvite; name: string; renewed: boolean }>();
@@ -142,11 +148,15 @@
 				<Button
 					variant={owner.state === 'joined' ? 'quiet' : 'secondary'}
 					icon="person_add"
+					disabled={!hasPackage}
 					onclick={() => ((inviting = true), (shared = undefined), (notice = undefined))}
 				>
 					{m.academy_invite_owner({}, { locale })}
 				</Button>
 			</div>
+			{#if !hasPackage}
+				<span class="sj-hint">{m.owner_invite_needs_package({}, { locale })}</span>
+			{/if}
 		{/if}
 	</div>
 </Card>

@@ -100,6 +100,12 @@ async function create(screen: ReturnType<typeof render>) {
 	await expect.element(screen.getByText('Step 3 of 4 · Package')).toBeVisible();
 }
 
+async function savePackage(screen: ReturnType<typeof render>) {
+	await screen.getByLabelText('Package', { exact: true }).selectOptions('starter');
+	await screen.getByRole('button', { name: 'Save package' }).click();
+	await expect.element(screen.getByText('Step 4 of 4 · Owner')).toBeVisible();
+}
+
 describe('NewAcademyFlow', () => {
 	it('shows step 1 of 4 with the academy fields', async () => {
 		const screen = render(NewAcademyFlow, props());
@@ -224,14 +230,34 @@ describe('NewAcademyFlow', () => {
 		expect(calls[1].body).toEqual({ packageId: null, freeDays: 30, startAfterSetup: true });
 	});
 
-	it('skips straight to the academy', async () => {
+	it('asks for a package before the owner can be invited', async () => {
 		stubFetch();
-		const onfinish = vi.fn();
-		const screen = render(NewAcademyFlow, props({ onfinish }));
+		const screen = render(NewAcademyFlow, props());
 		await create(screen);
 
 		await screen.getByRole('button', { name: 'Skip for now' }).click();
 		await expect.element(screen.getByText('Step 4 of 4 · Owner')).toBeVisible();
+		await expect
+			.element(
+				screen.getByText(
+					'The owner can join once the academy has a package. Choose one now, or finish later and choose it from the academy page.'
+				)
+			)
+			.toBeVisible();
+		await expect.element(screen.getByLabelText('Their name')).not.toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Finish later' }).elements()).toHaveLength(1);
+
+		await screen.getByRole('button', { name: 'Choose a package' }).click();
+		await expect.element(screen.getByText('Step 3 of 4 · Package')).toBeVisible();
+	});
+
+	it('skips the owner straight to the academy', async () => {
+		stubFetch();
+		const onfinish = vi.fn();
+		const screen = render(NewAcademyFlow, props({ onfinish }));
+		await create(screen);
+		await savePackage(screen);
+
 		await screen.getByRole('button', { name: 'Skip for now' }).click();
 
 		expect(onfinish).toHaveBeenCalledWith('a9');
@@ -242,7 +268,7 @@ describe('NewAcademyFlow', () => {
 		const onfinish = vi.fn();
 		const screen = render(NewAcademyFlow, props({ onfinish }));
 		await create(screen);
-		await screen.getByRole('button', { name: 'Skip for now' }).click();
+		await savePackage(screen);
 
 		await expect
 			.element(screen.getByText('The owner gets a link to sign up and set up the academy.'))
@@ -251,7 +277,7 @@ describe('NewAcademyFlow', () => {
 		await screen.getByRole('button', { name: 'Create invitation' }).click();
 
 		await expect.element(screen.getByRole('link', { name: 'Send on WhatsApp' })).toBeVisible();
-		expect(calls[1].url).toBe('/api/platform/academies/a9/owner-invites');
+		expect(calls[2].url).toBe('/api/platform/academies/a9/owner-invites');
 		await screen.getByRole('button', { name: 'Go to the academy' }).click();
 		expect(onfinish).toHaveBeenCalledWith('a9');
 	});

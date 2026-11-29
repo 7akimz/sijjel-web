@@ -137,4 +137,29 @@ describe('SubscriptionBanner', () => {
 		});
 		expect(screen.container.textContent?.trim()).toBe('');
 	});
+
+	it('tells an admin the subscription ended, with no amounts', async () => {
+		const screen = render(SubscriptionBanner, {
+			membership: membership({
+				bookingPaused: true,
+				subscription: {
+					status: 'ended',
+					paidUntil: '2026-11-15',
+					monthsUnpaid: 0,
+					amountUnpaid: 0,
+					currency: 'EGP',
+					blocked: true
+				}
+			}),
+			locale: 'en'
+		});
+		await expect
+			.element(
+				screen.getByText(
+					'Your sijjel subscription has ended, so booking is paused. To start again, contact sijjel.'
+				)
+			)
+			.toBeVisible();
+		await expect.element(screen.getByText(/Pay by InstaPay/)).not.toBeInTheDocument();
+	});
 });

@@ -57,6 +57,10 @@
 						{m.subscription_start_trial_now({}, { locale })}
 					</Button>
 				</div>
+			{:else if sub.status === 'ended' && sub.endedOn}
+				<p class="sj-muted">
+					{m.subscription_ended_listed({ date: formatDate(sub.endedOn, locale) }, { locale })}
+				</p>
 			{:else if sub.status === 'unpaid'}
 				<p class="owed">
 					<Icon name="error" size={20} />

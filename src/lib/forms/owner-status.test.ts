@@ -71,6 +71,7 @@ describe('owner wording', () => {
 		amount: null,
 		method: null,
 		days: 30,
+		months: null,
 		note: null,
 		startsOn: '2026-12-03',
 		endsOn: '2027-01-02',
@@ -78,6 +79,18 @@ describe('owner wording', () => {
 		madeAt: '2026-12-03T09:00:00Z',
 		first: false,
 		...e
+	});
+	it('shows an ended subscription in grey, with no date line and no amount', () => {
+		expect(ownerStatusText('ended', 'en')).toBe('Ended');
+		expect(ownerStatusTone('ended', true)).toBe('stone');
+		expect(ownerDateText('ended', '2026-11-01', 'en')).toBeNull();
+		const ended = entry({
+			kind: 'ended',
+			days: null,
+			startsOn: '2026-11-29',
+			endsOn: '2026-11-01'
+		});
+		expect(ownerEntryText(ended, false, 'EGP', 'en')).toBe('Subscription ended · 29 Nov');
 	});
 	it('calls the first free entry the first month, whatever its length', () => {
 		expect(ownerEntryText(entry({}), true, 'EGP', 'en')).toBe('First month · 3 Dec → 2 Jan');

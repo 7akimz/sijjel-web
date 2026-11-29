@@ -32,6 +32,7 @@ const entry = (id: string, kind: 'paid' | 'free'): SubscriptionEntry => ({
 	amount: kind === 'paid' ? 1500 : null,
 	method: kind === 'paid' ? 'instapay' : null,
 	days: kind === 'free' ? 30 : null,
+	months: null,
 	note: null,
 	startsOn: '2026-11-15',
 	endsOn: '2026-12-15',
@@ -46,6 +47,7 @@ const subscription = (extra: Partial<Subscription>): Subscription => ({
 	paidUntil: '2026-12-15',
 	monthsUnpaid: 0,
 	amountUnpaid: 0,
+	endedOn: null,
 	blocked: false,
 	riders: { count: 3, limit: 25 },
 	currency: 'EGP',
@@ -423,17 +425,149 @@ describe('AcademySubscription', () => {
 		await expect.element(screen.getByText('Saved.')).toBeVisible();
 		expect(screen.getByRole('button', { name: 'Yes, unblock' }).elements()).toHaveLength(0);
 		const cards = screen.container.querySelectorAll('.sj-card');
-		expect(cards[cards.length - 1].textContent).toContain('Saved.');
+		expect(cards[cards.length - 2].textContent).toContain('Saved.');
 	});
 
-	it('puts the block card last', async () => {
+	it('puts the block card, then End subscription, last', async () => {
 		const screen = render(AcademySubscription, props(subscription({})));
 		await expect.element(screen.getByRole('button', { name: 'Block booking' })).toBeVisible();
 		const cards = screen.container.querySelectorAll('.sj-card');
-		const last = cards[cards.length - 1].textContent ?? '';
-		expect(last).toContain('Block booking');
-		expect(last).toContain(
+		const block = cards[cards.length - 2].textContent ?? '';
+		expect(block).toContain('Block booking');
+		expect(block).toContain(
 			'New bookings stop until you unblock this academy or record a paid month.'
 		);
+		expect(cards[cards.length - 1].textContent).toContain('End subscription');
+	});
+});
+
+describe('ending a subscription', () => {
+	const unpaid = subscription({
+		status: 'unpaid',
+		paidUntil: '2026-11-15',
+		monthsUnpaid: 1,
+		amountUnpaid: 1500,
+		entries: [entry('e1', 'paid')]
+	});
+	const endedEntry: SubscriptionEntry = {
+		...entry('e2', 'paid'),
+		kind: 'ended',
+		amount: 1500,
+		months: 1,
+		method: null,
+		startsOn: '2026-11-29',
+		endsOn: '2026-11-15'
+	};
+	const ended = subscription({
+		status: 'ended',
+		paidUntil: '2026-11-15',
+		monthsUnpaid: 1,
+		amountUnpaid: 1500,
+		endedOn: '2026-11-29',
+		blocked: true,
+		entries: [endedEntry, entry('e1', 'paid')]
+	});
+
+	it('shows what is owed now and ends after confirming', async () => {
+		const calls = stubFetch(() => Response.json(ended));
+		const screen = render(AcademySubscription, props(unpaid));
+
+		await screen.getByRole('button', { name: 'End subscription' }).click();
+		expect(calls).toHaveLength(0);
+		await expect
+			.element(screen.getByText('1 month · EGP\u00a01,500', { exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByText('Stays on record after it ends. Only you see it.'))
+			.toBeInTheDocument();
+		await screen.getByRole('button', { name: 'Yes, end subscription' }).click();
+
+		await expect.poll(() => calls.length).toBe(1);
+		expect(calls[0]).toEqual({
+			url: '/api/platform/academies/a1/end',
+			method: 'POST',
+			body: undefined
+		});
+		await expect.element(screen.getByText('Owed when it ended')).toBeInTheDocument();
+	});
+
+	it('can be cancelled', async () => {
+		const calls = stubFetch();
+		const screen = render(AcademySubscription, props(unpaid));
+		await screen.getByRole('button', { name: 'End subscription' }).click();
+		await screen.getByRole('button', { name: 'Cancel' }).click();
+		await expect
+			.element(screen.getByRole('button', { name: 'Yes, end subscription' }))
+			.not.toBeInTheDocument();
+		expect(calls).toHaveLength(0);
+	});
+
+	it('leaves an ended academy only restart and undo', async () => {
+		const screen = render(AcademySubscription, props(ended));
+		await expect
+			.element(screen.getByText('Ended on 29 November 2026. Booking is paused.'))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByText('Only you see this, not the academy.'))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByText('Subscription ended · 29 Nov · Mona'))
+			.toBeInTheDocument();
+		await expect.element(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+		for (const name of [
+			'Mark month paid',
+			'Give free time',
+			'Block booking',
+			'Unblock booking',
+			'Change',
+			'End subscription'
+		])
+			await expect
+				.element(screen.getByRole('button', { name, exact: true }))
+				.not.toBeInTheDocument();
+	});
+
+	it('restarts with a paid month on the current package', async () => {
+		const calls = stubFetch();
+		const screen = render(AcademySubscription, props(ended));
+
+		await screen.getByRole('button', { name: 'Restart subscription' }).click();
+		await expect
+			.element(screen.getByText('The new month starts today. What was owed stays on record.'))
+			.toBeInTheDocument();
+		await screen.getByRole('button', { name: 'Restart subscription' }).click();
+
+		await expect.poll(() => calls.length).toBe(1);
+		expect(calls[0]).toEqual({
+			url: '/api/platform/academies/a1/restart',
+			method: 'POST',
+			body: { packageId: 'starter', start: 'paid', amount: 1500, method: 'instapay', note: null }
+		});
+	});
+
+	it('restarts with free days on another package', async () => {
+		const calls = stubFetch();
+		const screen = render(AcademySubscription, props(ended));
+
+		await screen.getByRole('button', { name: 'Restart subscription' }).click();
+		await screen.getByLabelText('Package').selectOptions('rising');
+		await screen.getByLabelText('Start with free days').click();
+		await screen.getByLabelText('Days', { exact: true }).fill('14');
+		await screen.getByRole('button', { name: 'Restart subscription' }).click();
+
+		await expect.poll(() => calls.length).toBe(1);
+		expect(calls[0].body).toEqual({ packageId: 'rising', start: 'free', days: 14, note: null });
+	});
+
+	it('checks the days before sending', async () => {
+		const calls = stubFetch();
+		const screen = render(AcademySubscription, props(ended));
+
+		await screen.getByRole('button', { name: 'Restart subscription' }).click();
+		await screen.getByLabelText('Start with free days').click();
+		await screen.getByRole('button', { name: 'Restart subscription' }).click();
+
+		await expect.element(screen.getByText('Days must be between 1 and 366.')).toBeInTheDocument();
+		expect(calls).toHaveLength(0);
 	});
 });

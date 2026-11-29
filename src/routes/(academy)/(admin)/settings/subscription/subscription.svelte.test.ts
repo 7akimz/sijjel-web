@@ -9,6 +9,7 @@ const entry = (id: string, e: Partial<SubscriptionEntry>): SubscriptionEntry => 
 	amount: null,
 	method: null,
 	days: 30,
+	months: null,
 	note: null,
 	startsOn: '2026-12-03',
 	endsOn: '2027-01-02',
@@ -33,6 +34,7 @@ const sub = (s: Partial<AcademySubscription>): AcademySubscription => ({
 	paidUntil: '2027-01-02',
 	monthsUnpaid: 0,
 	amountUnpaid: 0,
+	endedOn: null,
 	currency: 'EGP',
 	blocked: false,
 	riders: { count: 3, limit: 25 },
@@ -101,5 +103,36 @@ describe('owner subscription page', () => {
 
 		const cut = show(sub({ entries: [later('e7'), ...six] }));
 		await expect.element(cut.getByText(/First month/)).not.toBeInTheDocument();
+	});
+
+	it('says when it ended and how to start again, without amounts or a block', async () => {
+		const screen = show(
+			sub({
+				status: 'ended',
+				paidUntil: '2026-11-15',
+				endedOn: '2026-11-29',
+				blocked: true,
+				entries: [entry('e2', { kind: 'ended', days: null, startsOn: '2026-11-29' })]
+			})
+		);
+
+		await expect.element(screen.getByText('Ended', { exact: true })).toBeVisible();
+		await expect
+			.element(
+				screen.getByText(
+					'Your sijjel subscription ended on 29 November 2026. To start again, contact sijjel.'
+				)
+			)
+			.toBeVisible();
+		await expect.element(screen.getByText('Subscription ended · 29 Nov')).toBeVisible();
+		await expect.element(screen.getByText('Blocked')).not.toBeInTheDocument();
+		await expect
+			.element(screen.getByText(/Pay by InstaPay|Paid until|Unpaid/))
+			.not.toBeInTheDocument();
+	});
+
+	it('says sijjel is setting up the package when there is none', async () => {
+		const screen = show(sub({ package: null, status: 'no_package', entries: [] }));
+		await expect.element(screen.getByText('Your package is being set up by sijjel.')).toBeVisible();
 	});
 });

@@ -28,6 +28,7 @@ const academy = (nameEn: string, extra: Partial<AcademySummary>): AcademySummary
 	status: 'no_package',
 	paidUntil: null,
 	monthsUnpaid: 0,
+	endedOn: null,
 	blocked: false,
 	country: 'EG',
 	ridersBook: true,
@@ -99,6 +100,41 @@ describe('matchesFilter', () => {
 	});
 });
 
+describe('an ended subscription', () => {
+	const ended = academy('Ended', {
+		status: 'ended',
+		blocked: true,
+		monthsUnpaid: 1,
+		paidUntil: '2026-11-01',
+		endedOn: '2026-11-29'
+	});
+	it('reads as ended in grey, not as blocked', () => {
+		expect(statusText('ended', 'en')).toBe('Ended');
+		expect(statusTone('ended', true)).toBe('stone');
+	});
+	it('has its own filter and is not counted as blocked', () => {
+		expect(statusFilters).toContain('ended');
+		expect(matchesFilter(ended, 'ended')).toBe(true);
+		expect(matchesFilter(ended, 'blocked')).toBe(false);
+	});
+	it('sorts after the academies that still pay', () => {
+		const list = [ended, academy('Paid', { status: 'paid', paidUntil: '2026-12-01' })];
+		expect(sortByUrgency(list).map((a) => a.nameEn)).toEqual(['Paid', 'Ended']);
+	});
+	it('shows in the history with its date and who ended it', () => {
+		const entry: SubscriptionEntry = {
+			...free,
+			kind: 'ended',
+			amount: 1500,
+			months: 1,
+			days: null,
+			startsOn: '2026-11-29',
+			endsOn: '2026-11-01'
+		};
+		expect(entryText(entry, 'EGP', 'en')).toBe('Subscription ended · 29 Nov · admin@sijjel.test');
+	});
+});
+
 describe('ridersText', () => {
 	it('shows the limit only when there is one', () => {
 		expect(ridersText({ count: 47, limit: 50 }, 'en')).toBe('Riders: 47 of 50');
@@ -134,6 +170,7 @@ const free: SubscriptionEntry = {
 	amount: null,
 	method: null,
 	days: 7,
+	months: null,
 	note: null,
 	startsOn: '2026-11-15',
 	endsOn: '2026-11-22',

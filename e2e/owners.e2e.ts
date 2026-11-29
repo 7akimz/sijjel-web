@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { academyUrl, platformUrl } from './config';
 import {
+	addPackage,
 	choosePackage,
 	createAcademy,
 	openAcademy,
@@ -21,17 +22,23 @@ test('a platform admin follows an owner invite, and the free days wait for setup
 	await signInAsPlatformAdmin(page);
 	await expect(page).toHaveURL(platformUrl('/platform/academies'));
 
-	await page.goto(platformUrl('/platform/packages'));
-	await page.getByLabel('Name (English)').fill(packageName);
-	await page.getByLabel('Name (Arabic)').fill(`باقة ${slug}`);
-	await page.getByLabel('Monthly price').fill('1500');
-	await page.getByRole('button', { name: 'Add package' }).click();
-	await expect(page.getByText('Package saved.')).toBeVisible();
+	await addPackage(page, packageName);
 
-	const { name } = await createAcademy(page, slug);
+	const { name } = await createAcademy(page, slug, { package: false });
 	const card = () => ownerCard(page);
 	const row = () => page.getByRole('link', { name: new RegExp(name) });
 	await expect(card().getByText('No invite sent')).toBeVisible();
+	await expect(card().getByRole('button', { name: 'Invite owner' })).toBeDisabled();
+	await expect(card().getByText('Choose a package above before inviting the owner.')).toBeVisible();
+
+	await openAcademy(page, name, 'Subscription');
+	await choosePackage(page, packageName);
+	await expect(page.getByLabel('Start the free days when setup is finished')).toBeChecked();
+	await page.getByRole('button', { name: 'Save package' }).click();
+	await expect(page.getByText('30 free days start when setup is finished.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start the trial now' })).toBeVisible();
+
+	await openAcademy(page, name);
 	await card().getByRole('button', { name: 'Invite owner' }).click();
 	await card().getByLabel('Their name').fill('Karim');
 	await card().getByRole('button', { name: 'Create invitation' }).click();
@@ -46,13 +53,6 @@ test('a platform admin follows an owner invite, and the free days wait for setup
 	const invitePath = new URL(await card().getByLabel('Invitation link').inputValue()).pathname;
 	expect(invitePath).not.toBe(firstPath);
 	expect((await request.get(academyUrl(slug, firstPath))).status()).toBe(404);
-
-	await openAcademy(page, name, 'Subscription');
-	await choosePackage(page, packageName);
-	await expect(page.getByLabel('Start the free days when setup is finished')).toBeChecked();
-	await page.getByRole('button', { name: 'Save package' }).click();
-	await expect(page.getByText('30 free days start when setup is finished.')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Start the trial now' })).toBeVisible();
 
 	const owner = await signUpOwner(browser, slug, invitePath);
 	await openAcademy(page, name);

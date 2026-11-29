@@ -84,6 +84,8 @@ export interface AcademySummary {
 	status: SubscriptionStatus;
 	paidUntil: string | null;
 	monthsUnpaid: number;
+	/** The day an ended subscription ended. */
+	endedOn: string | null;
 	blocked: boolean;
 	owner: OwnerStatus;
 	setup: SetupSummary;

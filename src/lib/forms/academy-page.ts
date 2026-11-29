@@ -52,6 +52,14 @@ export function packageOptionText(p: Package, locale: Locale): string {
 }
 
 /** "Unpaid: 2 months · EGP 3,000", and that booking is blocked when it is. */
+/** "1 month · EGP 1,500": what an academy owes. */
+export function owedText(
+	sub: Pick<AcademySubscription, 'monthsUnpaid' | 'amountUnpaid' | 'currency'>,
+	locale: Locale
+): string {
+	return `${monthsText(sub.monthsUnpaid, locale)} · ${formatMoney(sub.amountUnpaid, sub.currency, locale)}`;
+}
+
 export function unpaidText(
 	sub: Pick<AcademySubscription, 'monthsUnpaid' | 'amountUnpaid' | 'currency' | 'blocked'>,
 	locale: Locale

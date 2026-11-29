@@ -21,6 +21,7 @@
 	} from '#lib/forms/subscription.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Banner, Button, Card, CheckboxField, SelectField, TextField } from '#lib/ui/index.js';
+	import SubscriptionEnd from './SubscriptionEnd.svelte';
 
 	type Section = 'package' | 'paid' | 'free' | 'entries' | 'block';
 	type Props = {
@@ -185,6 +186,14 @@
 	}
 
 	const owedText = $derived(unpaidText(sub, locale));
+	const ended = $derived(sub.status === 'ended');
+
+	function applyEnd(next: AcademySubscription) {
+		sub = next;
+		amount = next.package?.monthlyPrice ?? '';
+		section = undefined;
+		onchange(next);
+	}
 </script>
 
 {#snippet status(at: Section)}
@@ -194,7 +203,21 @@
 	{/if}
 {/snippet}
 
+{#snippet endCard()}
+	<SubscriptionEnd
+		{academyId}
+		subscription={sub}
+		{packages}
+		{country}
+		{locale}
+		onchange={applyEnd}
+	/>
+{/snippet}
+
 <div class="sj-stack">
+	{#if ended}
+		{@render endCard()}
+	{/if}
 	{#if sub.status === 'unpaid'}
 		<Banner tone="danger" icon="error">{owedText}</Banner>
 	{/if}
@@ -249,9 +272,11 @@
 			<div class="sj-stack">
 				<div class="head">
 					<h2 class="sj-heading">{m.subscription_package({}, { locale })}</h2>
-					<Button variant="quiet" icon="edit" onclick={() => change(true)}>
-						{m.action_change({}, { locale })}
-					</Button>
+					{#if !ended}
+						<Button variant="quiet" icon="edit" onclick={() => change(true)}>
+							{m.action_change({}, { locale })}
+						</Button>
+					{/if}
 				</div>
 				{@render status('package')}
 				<div class="line">
@@ -277,7 +302,7 @@
 				</div>
 			</div>
 		</Card>
-	{:else if sub.package}
+	{:else if sub.package && !ended}
 		<Card>
 			<form method="post" class="sj-stack" onsubmit={markPaid} novalidate>
 				<h2 class="sj-heading">{m.subscription_mark_paid_title()}</h2>
@@ -321,7 +346,7 @@
 		<div class="sj-stack">
 			<div class="head">
 				<h2 class="sj-heading">{m.subscription_entries()}</h2>
-				{#if sub.package && sub.status !== 'trial_waiting' && !giving}
+				{#if sub.package && sub.status !== 'trial_waiting' && !ended && !giving}
 					<Button variant="quiet" icon="redeem" onclick={() => openFree(true)}>
 						{m.subscription_give_free()}
 					</Button>
@@ -377,39 +402,44 @@
 		</div>
 	</Card>
 
-	<Card active={confirming}>
-		<div class="sj-stack" bind:this={blockCard}>
-			{@render status('block')}
-			{#if sub.blocked}
-				<p>{m.subscription_blocked_card({}, { locale })}</p>
-				<div class="sj-row">
-					<Button
-						variant="secondary"
-						icon="lock_open"
-						disabled={busy}
-						onclick={() => setBlocked(false)}
-					>
-						{m.subscription_unblock()}
-					</Button>
-				</div>
-			{:else if confirming}
-				<p>{m.subscription_block_confirm()}</p>
-				<div class="sj-row">
-					<Button variant="danger" disabled={busy} onclick={() => setBlocked(true)}>
-						{m.subscription_block_yes()}
-					</Button>
-					<Button variant="quiet" onclick={() => confirm(false)}>{m.action_cancel()}</Button>
-				</div>
-			{:else}
-				<p class="sj-muted">{m.subscription_block_card({}, { locale })}</p>
-				<div class="sj-row">
-					<Button variant="secondary" icon="block" onclick={() => confirm(true)}>
-						{m.subscription_block()}
-					</Button>
-				</div>
-			{/if}
-		</div>
-	</Card>
+	{#if !ended}
+		<Card active={confirming}>
+			<div class="sj-stack" bind:this={blockCard}>
+				{@render status('block')}
+				{#if sub.blocked}
+					<p>{m.subscription_blocked_card({}, { locale })}</p>
+					<div class="sj-row">
+						<Button
+							variant="secondary"
+							icon="lock_open"
+							disabled={busy}
+							onclick={() => setBlocked(false)}
+						>
+							{m.subscription_unblock()}
+						</Button>
+					</div>
+				{:else if confirming}
+					<p>{m.subscription_block_confirm()}</p>
+					<div class="sj-row">
+						<Button variant="danger" disabled={busy} onclick={() => setBlocked(true)}>
+							{m.subscription_block_yes()}
+						</Button>
+						<Button variant="quiet" onclick={() => confirm(false)}>{m.action_cancel()}</Button>
+					</div>
+				{:else}
+					<p class="sj-muted">{m.subscription_block_card({}, { locale })}</p>
+					<div class="sj-row">
+						<Button variant="secondary" icon="block" onclick={() => confirm(true)}>
+							{m.subscription_block()}
+						</Button>
+					</div>
+				{/if}
+			</div>
+		</Card>
+		{#if sub.package && sub.status !== 'trial_waiting'}
+			{@render endCard()}
+		{/if}
+	{/if}
 </div>
 
 <style>

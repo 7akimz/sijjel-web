@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OwnerStatus } from '#lib/api/types.js';
 import type { Package } from '#lib/api/subscription-types.js';
-import { academyTab, addedText, packageOptionText, unpaidText } from './academy-page';
+import { academyTab, addedText, owedText, packageOptionText, unpaidText } from './academy-page';
 
 const noOwner: OwnerStatus = {
 	state: 'none',
@@ -73,6 +73,17 @@ describe('unpaidText', () => {
 	it('adds that booking is blocked when it is', () => {
 		expect(unpaidText({ ...unpaid, blocked: true }, 'en')).toBe(
 			'Unpaid: 2 months · EGP\u00a03,000 Booking is blocked.'
+		);
+	});
+});
+
+describe('owedText', () => {
+	it('gives the months and the amount, in both languages', () => {
+		expect(owedText({ monthsUnpaid: 1, amountUnpaid: 1500, currency: 'EGP' }, 'en')).toBe(
+			'1 month · EGP\u00a01,500'
+		);
+		expect(owedText({ monthsUnpaid: 2, amountUnpaid: 3000, currency: 'EGP' }, 'ar')).toContain(
+			'شهران'
 		);
 	});
 });

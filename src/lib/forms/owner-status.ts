@@ -54,7 +54,7 @@ export function ownerDateText(
 	paidUntil: string | null,
 	locale: Locale
 ): string | null {
-	if (!paidUntil) return null;
+	if (!paidUntil || status === 'ended') return null;
 	const date = formatDate(paidUntil, locale);
 	return status === 'free'
 		? m.subscription_next_payment({ date }, { locale })
@@ -71,7 +71,7 @@ export function ownerEntryText(
 	currency: string,
 	locale: Locale
 ): string {
-	if (e.kind === 'paid') return entryText(e, currency, locale, { withMadeBy: false });
+	if (e.kind !== 'free') return entryText(e, currency, locale, { withMadeBy: false });
 	const arrow = locale === 'ar' ? '←' : '→';
 	const range = `${formatDayMonth(e.startsOn, locale)} ${arrow} ${formatDayMonth(e.endsOn, locale)}`;
 	return isFirst

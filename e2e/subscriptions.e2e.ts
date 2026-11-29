@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { academyUrl, platformUrl } from './config';
 import {
+	addPackage,
 	choosePackage,
 	createAcademy,
 	e2ePhone,
@@ -22,24 +23,17 @@ test('a platform admin sets up a package, academies see what they owe, and block
 	await signInAsPlatformAdmin(page);
 	await expect(page).toHaveURL(platformUrl('/platform/academies'));
 
-	await page.goto(platformUrl('/platform/packages'));
-	await page.getByLabel('Name (English)').fill(packageName);
-	await page.getByLabel('Name (Arabic)').fill(`مبتدئ ${slug}`);
-	await page.getByLabel('Riders (empty for unlimited)').fill('2');
-	await page.getByLabel('Monthly price').fill('1500');
-	await page.getByRole('button', { name: 'Add package' }).click();
-	await expect(page.getByText('Package saved.')).toBeVisible();
+	await addPackage(page, packageName, { riders: 2, price: 1500 });
 
-	const { name } = await createAcademy(page, slug);
-	const owner = await signUpOwner(browser, slug, await inviteOwner(page, name));
-
+	const { name } = await createAcademy(page, slug, { package: false });
 	await openAcademy(page, name, 'Subscription');
 	await choosePackage(page, packageName);
 	await page.getByLabel('Free days to start with').fill('0');
 	await page.getByRole('button', { name: 'Save package' }).click();
 	await expect(page.getByText('Saved.')).toBeVisible();
 
-	await owner.reload();
+	const owner = await signUpOwner(browser, slug, await inviteOwner(page, name));
+	await openAcademy(page, name, 'Subscription');
 	await expect(owner.getByText(/^Unpaid: 1 month · EGP\s1,500\. /)).toBeVisible();
 	await expect(owner.getByText('Pay by InstaPay or cash and let us know.')).toBeVisible();
 

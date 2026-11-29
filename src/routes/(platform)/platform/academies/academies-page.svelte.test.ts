@@ -16,6 +16,7 @@ const academy = (extra: Partial<AcademySummary>): AcademySummary => ({
 	status: 'paid',
 	paidUntil: '2026-12-15',
 	monthsUnpaid: 0,
+	endedOn: null,
 	blocked: false,
 	owner: {
 		state: 'joined',
@@ -48,9 +49,20 @@ const unpaid = academy({
 	blocked: true
 });
 
+const ended = academy({
+	id: 'a3',
+	slug: 'nile',
+	nameEn: 'Nile Riders',
+	status: 'ended',
+	paidUntil: '2026-10-15',
+	monthsUnpaid: 1,
+	endedOn: '2026-11-29',
+	blocked: true
+});
+
 const show = () =>
 	render(AcademiesPage, {
-		data: { academies: [paid, unpaid], locale: 'en' },
+		data: { academies: [paid, unpaid, ended], locale: 'en' },
 		params: {}
 	} as never);
 
@@ -90,6 +102,22 @@ describe('academies list', () => {
 		await expect.element(screen.getByRole('link', { name: /Orlando Equestrian/ })).toBeVisible();
 		await expect
 			.element(screen.getByRole('link', { name: /Al Faris Academy/ }))
+			.not.toBeInTheDocument();
+	});
+
+	it('shows an ended academy with the day it ended, not as blocked or unpaid', async () => {
+		const screen = show();
+
+		const row = screen.getByRole('link', { name: /Nile Riders/ });
+		await expect.element(row).toHaveTextContent(/Ended/);
+		await expect.element(row).toHaveTextContent(/Ended on 29 Nov/);
+		await expect.element(row).not.toHaveTextContent(/Blocked/);
+		await expect.element(row).not.toHaveTextContent(/Unpaid/);
+
+		await screen.getByLabelText('Show').selectOptions('ended');
+		await expect.element(row).toBeVisible();
+		await expect
+			.element(screen.getByRole('link', { name: /Orlando Equestrian/ }))
 			.not.toBeInTheDocument();
 	});
 });

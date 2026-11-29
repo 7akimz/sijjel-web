@@ -13,6 +13,7 @@
 	const due = $derived(notice?.paidUntil ? formatDate(notice.paidUntil, locale) : '');
 	const adminText = $derived.by(() => {
 		if (!notice) return undefined;
+		if (notice.status === 'ended') return m.subscription_ended_admin({}, { locale });
 		if (notice.blocked && notice.status === 'no_package')
 			return m.subscription_blocked_no_package({}, { locale });
 		if (notice.blocked) return m.subscription_blocked_admin({}, { locale });
@@ -33,12 +34,14 @@
 {#if adminText && notice}
 	<div class="sj-page notice">
 		<Banner
-			tone={notice.status === 'due_soon' && !notice.blocked ? 'pending' : 'danger'}
-			icon="receipt_long"
+			tone={notice.status === 'ended' || (notice.status === 'due_soon' && !notice.blocked)
+				? 'pending'
+				: 'danger'}
+			icon={notice.status === 'ended' ? 'pause_circle' : 'receipt_long'}
 		>
 			<span class="lines">
 				<span>{adminText}</span>
-				{#if notice.status !== 'no_package'}
+				{#if notice.status !== 'no_package' && notice.status !== 'ended'}
 					<span>{m.subscription_how_to_pay({}, { locale })}</span>
 				{/if}
 			</span>

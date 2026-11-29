@@ -66,6 +66,7 @@
 	let language = $state<string>(initialLanguage);
 	let picked = $state<Record<string, boolean>>(initialDisciplinePicks(untrack(() => disciplines)));
 	let packageId = $state('');
+	let hasPackage = $state(false);
 	let freeDays = $state<string | number | null>(30);
 	let startAfterSetup = $state(true);
 	let shared = $state<{ invite: CreatedInvite; name: string }>();
@@ -176,6 +177,7 @@
 				method: 'PUT',
 				body: { packageId: packageId || null, freeDays: free, startAfterSetup }
 			});
+			hasPackage = packageId !== '';
 			go(4);
 		} catch (e) {
 			const error = e instanceof ApiError ? e : new ApiError(0, 'internal_error');
@@ -342,6 +344,13 @@
 					phone={shared.invite.phone}
 					{locale}
 				/>
+			{:else if !hasPackage}
+				<p>{m.flow_owner_needs_package({}, { locale })}</p>
+				<div class="sj-row">
+					<Button variant="secondary" icon="sell" onclick={() => go(3)}>
+						{m.subscription_choose_package({}, { locale })}
+					</Button>
+				</div>
 			{:else}
 				<p class="sj-muted">{m.owner_step_intro({}, { locale })}</p>
 				<OwnerInviteForm

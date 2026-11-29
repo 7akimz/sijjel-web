@@ -18,6 +18,7 @@ const academy = (owner: Partial<OwnerStatus>): AcademySummary => ({
 	status: 'no_package',
 	paidUntil: null,
 	monthsUnpaid: 0,
+	endedOn: null,
 	blocked: false,
 	country: 'EG',
 	ridersBook: true,
@@ -67,7 +68,12 @@ function stubFetch(respond: () => Response) {
 	return calls;
 }
 
-const props = (a: AcademySummary) => ({ academy: a, now, locale: 'en' as const });
+const props = (a: AcademySummary, hasPackage = true) => ({
+	academy: a,
+	hasPackage,
+	now,
+	locale: 'en' as const
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -127,5 +133,14 @@ describe('AcademyOwner', () => {
 		await expect
 			.element(screen.getByRole('button', { name: 'Send again' }))
 			.not.toBeInTheDocument();
+	});
+
+	it('asks for a package before the owner can be invited', async () => {
+		const screen = render(AcademyOwner, props(academy({}), false));
+
+		await expect.element(screen.getByRole('button', { name: 'Invite owner' })).toBeDisabled();
+		await expect
+			.element(screen.getByText('Choose a package above before inviting the owner.'))
+			.toBeVisible();
 	});
 });

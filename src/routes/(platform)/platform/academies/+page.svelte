@@ -76,12 +76,18 @@
 								<StatusChip tone={statusTone(academy.status, false)}>
 									{statusText(academy.status, data.locale)}
 								</StatusChip>
-								{#if academy.blocked}
+								{#if academy.blocked && academy.status !== 'ended'}
 									<StatusChip tone="danger">{m.subscription_blocked()}</StatusChip>
 								{/if}
 								<span class="sj-small sj-muted">{ridersText(academy.riders, data.locale)}</span>
 							</span>
-							{#if academy.monthsUnpaid > 0}
+							{#if academy.status === 'ended' && academy.endedOn}
+								<span class="sj-small sj-muted">
+									{m.subscription_ended_listed({
+										date: formatDayMonth(academy.endedOn, data.locale)
+									})}
+								</span>
+							{:else if academy.monthsUnpaid > 0}
 								<span class="sj-small">
 									{m.subscription_unpaid_months({
 										months: monthsText(academy.monthsUnpaid, data.locale)

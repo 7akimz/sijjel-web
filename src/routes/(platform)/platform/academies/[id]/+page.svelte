@@ -47,7 +47,9 @@
 			<StatusChip tone={statusTone(sub.status, false)}
 				>{statusText(sub.status, data.locale)}</StatusChip
 			>
-			{#if sub.blocked}<StatusChip tone="danger">{m.subscription_blocked()}</StatusChip>{/if}
+			{#if sub.blocked && sub.status !== 'ended'}
+				<StatusChip tone="danger">{m.subscription_blocked()}</StatusChip>
+			{/if}
 			<StatusChip tone="neutral">{ridersText(sub.riders, data.locale)}</StatusChip>
 		</div>
 	</div>
@@ -75,7 +77,12 @@
 				locale={data.locale}
 				{onchange}
 			/>
-			<AcademyOwner academy={data.academy} {now} locale={data.locale} />
+			<AcademyOwner
+				academy={data.academy}
+				hasPackage={sub.package !== null}
+				{now}
+				locale={data.locale}
+			/>
 			{#if showsSetup(data.academy.owner)}
 				<AcademySetup setup={data.academy.setup} locale={data.locale} />
 			{/if}
