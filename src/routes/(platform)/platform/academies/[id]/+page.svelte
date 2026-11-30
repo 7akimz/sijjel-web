@@ -73,7 +73,8 @@
 			<AcademyPackageCard
 				academyId={data.academy.id}
 				subscription={sub}
-				subscriptionHref="{academyHref}?tab=subscription"
+				packages={data.packages}
+				country={data.academy.country}
 				locale={data.locale}
 				{onchange}
 			/>

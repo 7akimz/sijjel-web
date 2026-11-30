@@ -45,7 +45,8 @@ afterEach(() => vi.unstubAllGlobals());
 const props = (s: Subscription, onchange: (s: Subscription) => void = () => {}) => ({
 	academyId: 'a1',
 	subscription: s,
-	subscriptionHref: '/platform/academies/a1?tab=subscription',
+	packages: [starter],
+	country: 'EG',
 	locale: 'en' as const,
 	onchange
 });
@@ -83,16 +84,42 @@ describe('AcademyPackageCard', () => {
 		expect(onchange.mock.calls[0][0].status).toBe('free');
 	});
 
-	it('links to the Subscription tab when there is no package', async () => {
-		const screen = render(
-			AcademyPackageCard,
-			props(subscription({ package: null, status: 'no_package', paidUntil: null }))
+	const none = () => subscription({ package: null, status: 'no_package', paidUntil: null });
+
+	it('chooses the package in the card, outlined while choosing', async () => {
+		const bodies: unknown[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_url: string, init: RequestInit = {}) => {
+				bodies.push(init.body ? JSON.parse(String(init.body)) : undefined);
+				return Response.json(subscription({ status: 'trial_waiting', trialDaysWaiting: 30 }));
+			})
 		);
+		const onchange = vi.fn();
+		const screen = render(AcademyPackageCard, props(none(), onchange));
 
 		await expect.element(screen.getByText('No package yet.')).toBeVisible();
-		await expect
-			.element(screen.getByRole('link', { name: 'Choose a package' }))
-			.toHaveAttribute('href', '/platform/academies/a1?tab=subscription');
+		await screen.getByRole('button', { name: 'Choose a package' }).click();
+		const heading = screen.getByRole('heading', { name: 'Choose a package' });
+		await expect.element(heading).toBeVisible();
+		expect(heading.element().closest('.sj-card')?.classList).toContain('sj-card--active');
+		await screen.getByLabelText('Package', { exact: true }).selectOptions('starter');
+		await screen.getByRole('button', { name: 'Save package' }).click();
+
+		await expect.poll(() => onchange.mock.calls.length).toBe(1);
+		expect(bodies[0]).toEqual({ packageId: 'starter', freeDays: 30, startAfterSetup: true });
+		await expect.element(screen.getByRole('heading', { name: 'Package' })).toBeVisible();
+	});
+
+	it('puts the card back on Cancel', async () => {
+		const calls = stubFetch();
+		const screen = render(AcademyPackageCard, props(none()));
+
+		await screen.getByRole('button', { name: 'Choose a package' }).click();
+		await screen.getByRole('button', { name: 'Cancel' }).click();
+
+		await expect.element(screen.getByText('No package yet.')).toBeVisible();
+		expect(calls).toHaveLength(0);
 	});
 
 	it('says what is owed instead of a past paid-until date when unpaid', async () => {

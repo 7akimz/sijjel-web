@@ -31,14 +31,13 @@ test('a platform admin follows an owner invite, and the free days wait for setup
 	await expect(card().getByRole('button', { name: 'Invite owner' })).toBeDisabled();
 	await expect(card().getByText('Choose a package above before inviting the owner.')).toBeVisible();
 
-	await openAcademy(page, name, 'Subscription');
+	await page.getByRole('button', { name: 'Choose a package' }).click();
 	await choosePackage(page, packageName);
 	await expect(page.getByLabel('Start the free days when setup is finished')).toBeChecked();
 	await page.getByRole('button', { name: 'Save package' }).click();
 	await expect(page.getByText('30 free days start when setup is finished.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Start the trial now' })).toBeVisible();
-
-	await openAcademy(page, name);
+	await expect(card().getByRole('button', { name: 'Invite owner' })).toBeEnabled();
 	await card().getByRole('button', { name: 'Invite owner' }).click();
 	await card().getByLabel('Their name').fill('Karim');
 	await card().getByRole('button', { name: 'Create invitation' }).click();

@@ -118,6 +118,7 @@ Keep this list current. A new use of a pattern must mean the same thing as the u
 | Success banner with a follow-up action               | What just happened, and the next thing worth doing about it              | Closed dates: share on WhatsApp                                                                                                                                                |
 | Steps with a progress bar ("Step N of M")            | Add one new thing, one decision per screen; Back only before it is saved | New academy (platform)                                                                                                                                                         |
 | Quiet offer under the item it is about               | A small optional next step, shown once, with "Not now"                   | Rider home: turn on notifications under a cancelled session                                                                                                                    |
+| Section that opens its form in place (`active` card) | Edit or confirm this part where it is, with Save and Cancel              | Package (academy Overview and Subscription), Invite owner, Give free time, discipline levels, Block booking and End subscription confirms                                      |
 
 ### Preview before code
 

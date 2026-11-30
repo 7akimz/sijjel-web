@@ -570,4 +570,41 @@ describe('ending a subscription', () => {
 		await expect.element(screen.getByText('Days must be between 1 and 366.')).toBeInTheDocument();
 		expect(calls).toHaveLength(0);
 	});
+
+	describe('before there is a package', () => {
+		it('shows only the package form', async () => {
+			const screen = render(AcademySubscription, props(none));
+
+			await expect.element(screen.getByRole('heading', { name: 'Choose a package' })).toBeVisible();
+			await expect
+				.element(screen.getByRole('heading', { name: 'Payments and free time' }))
+				.not.toBeInTheDocument();
+			await expect
+				.element(screen.getByRole('button', { name: 'Block booking' }))
+				.not.toBeInTheDocument();
+		});
+
+		it('still lets a blocked academy be unblocked', async () => {
+			const screen = render(AcademySubscription, props({ ...none, blocked: true }));
+			await expect.element(screen.getByRole('button', { name: 'Unblock' })).toBeVisible();
+		});
+	});
+
+	describe('editing in place', () => {
+		const cardClasses = (screen: ReturnType<typeof render>, heading: string) =>
+			screen.getByRole('heading', { name: heading }).element().closest('.sj-card')?.classList;
+
+		it('outlines the package card while changing the package', async () => {
+			const screen = render(AcademySubscription, props(subscription({})));
+			await screen.getByRole('button', { name: 'Change' }).click();
+			expect(cardClasses(screen, 'Change package')).toContain('sj-card--active');
+		});
+
+		it('outlines the history card while giving free time', async () => {
+			const screen = render(AcademySubscription, props(subscription({})));
+			expect(cardClasses(screen, 'Payments and free time')).not.toContain('sj-card--active');
+			await openFreeTime(screen);
+			expect(cardClasses(screen, 'Payments and free time')).toContain('sj-card--active');
+		});
+	});
 });

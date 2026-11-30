@@ -161,4 +161,13 @@ describe('AcademyOwner', () => {
 			.element(screen.getByRole('button', { name: 'Invite owner' }))
 			.not.toBeInTheDocument();
 	});
+
+	it('outlines the card while inviting', async () => {
+		const screen = render(AcademyOwner, props(academy({})));
+		await screen.getByRole('button', { name: 'Invite owner' }).click();
+		await expect.element(screen.getByLabelText('Their name')).toBeVisible();
+		expect(
+			screen.getByRole('heading', { name: 'Owner' }).element().closest('.sj-card')?.classList
+		).toContain('sj-card--active');
+	});
 });

@@ -5,22 +5,12 @@
 	import { ApiError, errorText, fieldText, type FieldErrors } from '#lib/api/errors.js';
 	import type { AcademySubscription, Package, PaymentMethod } from '#lib/api/subscription-types.js';
 	import type { Locale } from '#lib/api/types.js';
-	import {
-		packageLimitText,
-		packageOptionText,
-		packagePriceText,
-		unpaidText
-	} from '#lib/forms/academy-page.js';
+	import { packageLimitText, packagePriceText, unpaidText } from '#lib/forms/academy-page.js';
 	import { wholeNumber } from '#lib/forms/booking-rules.js';
-	import {
-		entryText,
-		waitingText,
-		methodText,
-		paymentMethods,
-		riderCountText
-	} from '#lib/forms/subscription.js';
+	import { entryText, waitingText, methodText, paymentMethods } from '#lib/forms/subscription.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Banner, Button, Card, CheckboxField, SelectField, TextField } from '#lib/ui/index.js';
+	import AcademyPackageForm from './AcademyPackageForm.svelte';
 	import SubscriptionEnd from './SubscriptionEnd.svelte';
 
 	type Section = 'package' | 'paid' | 'free' | 'entries' | 'block';
@@ -36,9 +26,6 @@
 	let { academyId, subscription, packages, country, locale, onchange }: Props = $props();
 
 	let sub = $state(untrack(() => subscription));
-	let packageId = $state(untrack(() => subscription.package?.id ?? ''));
-	let freeDays = $state<string | number | null>(untrack(() => subscription.trialDaysWaiting ?? 30));
-	let startAfterSetup = $state(true);
 	let amount = $state<string | number | null>(
 		untrack(() => subscription.package?.monthlyPrice ?? '')
 	);
@@ -48,7 +35,7 @@
 	let days = $state<string | number | null>('');
 	let freeNote = $state('');
 	let confirming = $state(false);
-	let editing = $state(untrack(() => !subscription.package));
+	let editing = $state(false);
 	let giving = $state(false);
 	let busy = $state(false);
 	let section = $state<Section>();
@@ -57,16 +44,6 @@
 	let notice = $state<string>();
 	let blockCard = $state<HTMLElement>();
 
-	const packageOptions = $derived([
-		...(sub.package ? [] : [{ value: '', label: '—' }]),
-		...packages
-			.filter((p) => p.id === sub.package?.id || (p.isActive && p.country === country))
-			.map((p) => ({ value: p.id, label: packageOptionText(p, locale) }))
-	]);
-	const chosen = $derived(packages.find((p) => p.id === packageId));
-	const overLimit = $derived(
-		chosen?.maxRiders != null && sub.riders.count > chosen.maxRiders ? chosen.maxRiders : null
-	);
 	const methodOptions = paymentMethods.map((value) => ({ value, label: methodText(value) }));
 
 	const shown = (at: Section) => (section === at ? errors : {});
@@ -100,27 +77,18 @@
 	const between = (n: number, min: number, max: number) =>
 		Number.isInteger(n) && n >= min && n <= max;
 
-	async function savePackage(event: SubmitEvent) {
-		event.preventDefault();
-		start('package');
-		const free = String(freeDays ?? '').trim() === '' ? 0 : wholeNumber(freeDays);
-		if (sub.entries.length === 0 && !between(free, 0, 366)) {
-			errors = { freeDays: ['days_invalid'] };
-			return;
-		}
-		const body =
-			sub.entries.length === 0
-				? { packageId: packageId || null, freeDays: free, startAfterSetup }
-				: { packageId: packageId || null };
-		if (!(await send('/package', 'PUT', body))) return;
-		amount = sub.package?.monthlyPrice ?? '';
-		editing = !sub.package;
-	}
-
 	function change(open: boolean) {
 		editing = open;
-		packageId = sub.package?.id ?? '';
 		if (open) start('package');
+	}
+
+	function packageSaved(next: AcademySubscription) {
+		sub = next;
+		amount = next.package?.monthlyPrice ?? '';
+		editing = false;
+		start('package');
+		notice = m.subscription_saved();
+		onchange(next);
 	}
 
 	async function markPaid(event: SubmitEvent) {
@@ -222,52 +190,17 @@
 		<Banner tone="danger" icon="error">{owedText}</Banner>
 	{/if}
 
-	<Card>
-		{#if editing}
-			<form method="post" class="sj-stack" onsubmit={savePackage} novalidate>
-				<h2 class="sj-heading">
-					{sub.package
-						? m.subscription_change_package({}, { locale })
-						: m.subscription_choose_package({}, { locale })}
-				</h2>
-				{@render status('package')}
-				<SelectField
-					label={m.subscription_package()}
-					options={packageOptions}
-					error={fieldText(shown('package'), 'packageId')}
-					bind:value={packageId}
-				/>
-				{#if overLimit !== null}
-					<Banner tone="pending" icon="warning">
-						{m.subscription_over_limit({
-							riders: riderCountText(sub.riders.count, locale),
-							limit: overLimit
-						})}
-					</Banner>
-				{/if}
-				{#if sub.entries.length === 0}
-					<TextField
-						label={m.subscription_free_days()}
-						type="number"
-						dir="ltr"
-						error={fieldText(shown('package'), 'freeDays')}
-						bind:value={freeDays}
-					/>
-					<CheckboxField
-						label={m.subscription_start_after_setup()}
-						bind:checked={startAfterSetup}
-					/>
-					<span class="sj-hint">{m.subscription_start_after_setup_hint()}</span>
-				{/if}
-				<div class="sj-row">
-					<Button type="submit" variant={sub.package ? 'secondary' : 'primary'} disabled={busy}>
-						{m.subscription_save_package()}
-					</Button>
-					{#if sub.package}
-						<Button variant="quiet" onclick={() => change(false)}>{m.action_cancel()}</Button>
-					{/if}
-				</div>
-			</form>
+	<Card active={editing}>
+		{#if editing || !sub.package}
+			<AcademyPackageForm
+				{academyId}
+				subscription={sub}
+				{packages}
+				{country}
+				{locale}
+				onsaved={packageSaved}
+				oncancel={sub.package ? () => change(false) : undefined}
+			/>
 		{:else if sub.package}
 			<div class="sj-stack">
 				<div class="head">
@@ -342,67 +275,69 @@
 		</Card>
 	{/if}
 
-	<Card>
-		<div class="sj-stack">
-			<div class="head">
-				<h2 class="sj-heading">{m.subscription_entries()}</h2>
-				{#if sub.package && sub.status !== 'trial_waiting' && !ended && !giving}
-					<Button variant="quiet" icon="redeem" onclick={() => openFree(true)}>
-						{m.subscription_give_free()}
-					</Button>
-				{/if}
-			</div>
-			{@render status('entries')}
-			{#if giving}
-				<form method="post" class="sj-stack" onsubmit={giveFree} novalidate>
-					{@render status('free')}
-					<div class="fields">
-						<TextField
-							label={m.subscription_days()}
-							type="number"
-							dir="ltr"
-							error={fieldText(shown('free'), 'days')}
-							bind:value={days}
-						/>
-						<TextField
-							label={m.subscription_note()}
-							error={fieldText(shown('free'), 'note')}
-							bind:value={freeNote}
-						/>
-					</div>
-					<div class="sj-row">
-						<Button type="submit" variant="secondary" icon="redeem" disabled={busy}>
+	{#if sub.package || sub.entries.length > 0}
+		<Card active={giving}>
+			<div class="sj-stack">
+				<div class="head">
+					<h2 class="sj-heading">{m.subscription_entries()}</h2>
+					{#if sub.package && sub.status !== 'trial_waiting' && !ended && !giving}
+						<Button variant="quiet" icon="redeem" onclick={() => openFree(true)}>
 							{m.subscription_give_free()}
 						</Button>
-						<Button variant="quiet" onclick={() => openFree(false)}>{m.action_cancel()}</Button>
-					</div>
-				</form>
-			{:else}
-				{@render status('free')}
-			{/if}
-			{#if sub.entries.length === 0}
-				<p class="sj-muted">{m.subscription_entries_empty()}</p>
-			{:else}
-				<ul class="entries" role="list">
-					{#each sub.entries as e, i (e.id)}
-						<li class="entry">
-							<div class="main">
-								<span>{entryText(e, sub.currency, locale)}</span>
-								{#if e.note}<span class="sj-hint">{e.note}</span>{/if}
-							</div>
-							{#if i === 0}
-								<Button variant="quiet" icon="undo" disabled={busy} onclick={undo}>
-									{m.subscription_undo()}
-								</Button>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</div>
-	</Card>
+					{/if}
+				</div>
+				{@render status('entries')}
+				{#if giving}
+					<form method="post" class="sj-stack" onsubmit={giveFree} novalidate>
+						{@render status('free')}
+						<div class="fields">
+							<TextField
+								label={m.subscription_days()}
+								type="number"
+								dir="ltr"
+								error={fieldText(shown('free'), 'days')}
+								bind:value={days}
+							/>
+							<TextField
+								label={m.subscription_note()}
+								error={fieldText(shown('free'), 'note')}
+								bind:value={freeNote}
+							/>
+						</div>
+						<div class="sj-row">
+							<Button type="submit" variant="secondary" icon="redeem" disabled={busy}>
+								{m.subscription_give_free()}
+							</Button>
+							<Button variant="quiet" onclick={() => openFree(false)}>{m.action_cancel()}</Button>
+						</div>
+					</form>
+				{:else}
+					{@render status('free')}
+				{/if}
+				{#if sub.entries.length === 0}
+					<p class="sj-muted">{m.subscription_entries_empty()}</p>
+				{:else}
+					<ul class="entries" role="list">
+						{#each sub.entries as e, i (e.id)}
+							<li class="entry">
+								<div class="main">
+									<span>{entryText(e, sub.currency, locale)}</span>
+									{#if e.note}<span class="sj-hint">{e.note}</span>{/if}
+								</div>
+								{#if i === 0}
+									<Button variant="quiet" icon="undo" disabled={busy} onclick={undo}>
+										{m.subscription_undo()}
+									</Button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+		</Card>
+	{/if}
 
-	{#if !ended}
+	{#if !ended && (sub.package || sub.blocked)}
 		<Card active={confirming}>
 			<div class="sj-stack" bind:this={blockCard}>
 				{@render status('block')}

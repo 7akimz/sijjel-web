@@ -81,7 +81,7 @@
 	}
 </script>
 
-<Card>
+<Card active={inviting}>
 	<div class="sj-stack">
 		<h2 class="sj-heading">{m.owner_title({}, { locale })}</h2>
 		{#if failure}<Banner tone="danger" icon="error">{failure}</Banner>{/if}
