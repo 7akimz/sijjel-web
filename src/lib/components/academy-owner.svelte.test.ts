@@ -143,4 +143,22 @@ describe('AcademyOwner', () => {
 			.element(screen.getByText('Choose a package above before inviting the owner.'))
 			.toBeVisible();
 	});
+
+	it('says nothing about a package once the owner has joined', async () => {
+		const screen = render(
+			AcademyOwner,
+			props(
+				academy({ state: 'joined', name: 'Omar Said', joinedAt: '2026-11-01T09:00:00Z' }),
+				false
+			)
+		);
+
+		await expect.element(screen.getByText('Owner: Omar Said')).toBeVisible();
+		await expect
+			.element(screen.getByText('Choose a package above before inviting the owner.'))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole('button', { name: 'Invite owner' }))
+			.not.toBeInTheDocument();
+	});
 });

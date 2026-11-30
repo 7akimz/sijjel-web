@@ -143,7 +143,7 @@
 					</Button>
 				{/if}
 			</div>
-		{:else if owner.state === 'none' || owner.state === 'joined'}
+		{:else if owner.state === 'none' || (owner.state === 'joined' && hasPackage)}
 			<div class="sj-row">
 				<Button
 					variant={owner.state === 'joined' ? 'quiet' : 'secondary'}
